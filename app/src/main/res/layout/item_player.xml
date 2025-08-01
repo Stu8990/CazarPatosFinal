@@ -4,7 +4,24 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:padding="12dp">
+    android:padding="12dp"
+    android:gravity="center_vertical">
+
+    <FrameLayout
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="12dp">
+
+        <ImageView
+            android:id="@+id/ivMedal"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:scaleType="centerCrop"
+            android:contentDescription="Medal" />
+
+    </FrameLayout>
 
     <TextView
         android:id="@+id/tvPlayerName"
@@ -12,12 +29,20 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:text="NombreJugador"
-        android:textSize="16sp"/>
+        android:textSize="16sp"
+        android:fontFamily="@font/pixel"
+        android:textColor="@android:color/white"
+        android:layout_marginEnd="8dp"/>
 
     <TextView
         android:id="@+id/tvDucksHunted"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="10"
-        android:textSize="16sp"/>
+        android:textSize="16sp"
+        android:fontFamily="@font/pixel"
+        android:textColor="@color/colorAccent"
+        android:minWidth="40dp"
+        android:gravity="center"/>
+
 </LinearLayout>

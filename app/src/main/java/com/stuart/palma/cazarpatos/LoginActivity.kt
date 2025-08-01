@@ -66,6 +66,22 @@ class LoginActivity : AppCompatActivity() {
         // Evento clic botón de nuevo usuario
         buttonNewUser.setOnClickListener {
             // Acción para nuevo usuario (por ahora vacío)
+            val intent = Intent(this, RegisterActivity::class.java)
+            startActivity(intent)
+        }
+
+
+    }
+    //onstart
+    override fun onStart() {
+        super.onStart()
+        val currentUser = auth.currentUser
+        if (currentUser != null) {
+
+            val intent = Intent(this, MainActivity::class.java)
+            intent.putExtra(EXTRA_LOGIN, currentUser.email)
+            startActivity(intent)
+
         }
     }
 

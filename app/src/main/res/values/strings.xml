@@ -18,4 +18,13 @@
     <string name="text_new_game">New Game</string>
     <string name="text_play_online">Play Online</string>
     <string name="text_close">Cose</string>
+    <string name="hint_confirm_password">Confirm your password</string>
+    <string name="text_sign_up">Sign Up</string>
+    <string name="text_back_to_login">Back to Login</string>
+    <string name="error_invalid_email">Please enter a valid email address</string>
+    <string name="error_password_min_length_6">Password must be at least 6 characters</string>
+    <string name="error_confirm_password_required">Please confirm your password</string>
+    <string name="error_passwords_not_match">Passwords do not match</string>
+    <string name="success_user_registered">User registered successfully</string>
+    <string name="error_registration_failed">Registration failed</string>
 </resources>
