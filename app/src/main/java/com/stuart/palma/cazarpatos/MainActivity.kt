@@ -1,0 +1,273 @@
+package com.stuart.palma.cazarpatos
+
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.net.Uri
+import android.os.Bundle
+import android.os.CountDownTimer
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Menu
+import android.view.MenuItem
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.firestore.ktx.firestore
+import com.google.firebase.ktx.Firebase
+import kotlin.random.Random
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var textViewUser: TextView
+    private lateinit var textViewCounter: TextView
+    private lateinit var textViewTime: TextView
+    private lateinit var imageViewDuck: ImageView
+    private lateinit var soundPool: SoundPool
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var counter = 0
+    private var screenWidth = 0
+    private var screenHeight = 0
+    private var soundId: Int = 0
+    private var isLoaded = false
+    private var gameOver = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContentView(R.layout.activity_main)
+
+        // Inicialización de vistas
+        textViewUser = findViewById(R.id.textViewUser)
+        textViewCounter = findViewById(R.id.textViewCounter)
+        textViewTime = findViewById(R.id.textViewTime)
+        imageViewDuck = findViewById(R.id.imageViewDuck)
+
+        // Obtener usuario desde LoginActivity
+        val usuario = (intent.getStringExtra(EXTRA_LOGIN) ?: "Unknown").substringBefore("@")
+        textViewUser.text = usuario
+
+
+        // Inicialización de pantalla y cuenta regresiva
+        initializeScreen()
+        initializeCountdown()
+
+        // Configuración del SoundPool
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        soundPool = SoundPool.Builder()
+            .setAudioAttributes(audioAttributes)
+            .setMaxStreams(10)
+            .build()
+
+        soundId = soundPool.load(this, R.raw.gunshot, 1)
+        soundPool.setOnLoadCompleteListener { _, _, _ -> isLoaded = true }
+
+        // Evento de clic en el pato
+        imageViewDuck.setOnClickListener {
+            if (gameOver) return@setOnClickListener
+
+            counter++
+            if (isLoaded) {
+                soundPool.play(soundId, 1f, 1f, 0, 0, 1f)
+            }
+
+            textViewCounter.text = counter.toString()
+            imageViewDuck.setImageResource(R.drawable.duck_clicked)
+
+            handler.postDelayed({
+                imageViewDuck.setImageResource(R.drawable.duck)
+            }, 500)
+
+            moveDuckRandomly()
+        }
+    }
+
+    private fun initializeScreen() {
+        val display = resources.displayMetrics
+        screenWidth = display.widthPixels
+        screenHeight = display.heightPixels
+    }
+
+    private fun moveDuckRandomly() {
+        val halfWidth = imageViewDuck.width / 2
+        val maxX = screenWidth - imageViewDuck.width
+        val maxY = screenHeight - imageViewDuck.height
+
+        val randomX = Random.nextInt(0, maxX - halfWidth + 1)
+        val randomY = Random.nextInt(92, maxY - halfWidth + 1)
+
+        imageViewDuck.animate()
+            .x(randomX.toFloat())
+            .y(randomY.toFloat())
+            .setDuration(300)
+            .start()
+    }
+
+    private val countDownTimer = object : CountDownTimer(10000, 1000) {
+        override fun onTick(millisUntilFinished: Long) {
+            val secondsRemaining = millisUntilFinished / 1000
+            textViewTime.text = "${secondsRemaining}s"
+        }
+
+        override fun onFinish() {
+            textViewTime.text = "0s"
+            gameOver = true
+            showGameOverDialog()
+            val nombreJugador = textViewUser.text.toString()
+            val patosCazados = textViewCounter.text.toString()
+            procesarPuntajePatosCazados(nombreJugador, patosCazados.toInt()) //Firestore
+
+        }
+    }
+
+    private fun initializeCountdown() {
+        countDownTimer.start()
+    }
+
+    private fun showGameOverDialog() {
+        val builder = AlertDialog.Builder(this)
+        builder.setMessage(getString(R.string.dialog_message_congratulations, counter))
+            .setTitle(getString(R.string.dialog_title_game_end))
+            .setIcon(R.drawable.duck)
+            .setPositiveButton(getString(R.string.button_restart)) { _, _ ->
+                restartGame()
+            }
+            .setNegativeButton(getString(R.string.button_close)) { _, _ -> }
+            .setCancelable(false)
+            .create()
+            .show()
+    }
+
+    private fun restartGame() {
+        counter = 0
+        gameOver = false
+        countDownTimer.cancel()
+        textViewCounter.text = counter.toString()
+        moveDuckRandomly()
+        initializeCountdown()
+    }
+
+    override fun onStop() {
+        Log.w(EXTRA_LOGIN, "Play canceled")
+        countDownTimer.cancel()
+        textViewTime.text = "0s"
+        gameOver = true
+        soundPool.stop(soundId)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        soundPool.release()
+    }
+
+    companion object {
+        const val EXTRA_LOGIN = "EXTRA_LOGIN"
+    }
+
+    fun jugarOnline(){
+        var intentWeb = Intent()
+        intentWeb.action = Intent.ACTION_VIEW
+        intentWeb.data = Uri.parse("https://duckhuntjs.com/")
+        startActivity(intentWeb)
+    }
+    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        menuInflater.inflate(R.menu.menu_main,menu)
+        return super.onCreateOptionsMenu(menu)
+    }
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_nuevo_juego -> {
+                restartGame()
+                true
+            }
+            R.id.action_jugar_online -> {
+                jugarOnline()
+                true
+            }
+            R.id.action_ranking -> {
+                val intent = Intent(this, RankingActivity::class.java)
+                startActivity(intent)
+                true
+            }
+            R.id.action_salir -> {
+                finish()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+
+
+    }
+
+    fun procesarPuntajePatosCazados(nombreJugador:String, patosCazados:Int){
+        val jugador = Player(nombreJugador,patosCazados)
+        //Trata de obtener id del documento del ranking específico,
+        // si lo obtiene lo actualiza, caso contrario lo crea
+        val db = Firebase.firestore
+        db.collection("ranking")
+            .whereEqualTo("username", jugador.username)
+            .get()
+            .addOnSuccessListener { documents ->
+                if(documents!= null &&
+                    documents.documents != null &&
+                    documents.documents.count()>0
+                ){
+                    val idDocumento = documents.documents.get(0).id
+                    val jugadorLeido = documents.documents.get(0).toObject(Player::class.java)
+                    if(jugadorLeido!!.huntedDucks < patosCazados )
+                    {
+                        Log.w(EXTRA_LOGIN, "Puntaje actual mayor, por lo tanto actualizado")
+                        actualizarPuntajeJugador(idDocumento, jugador)
+                    }
+                    else{
+                        Log.w(EXTRA_LOGIN, "No se actualizo puntaje, por ser menor al actual")
+                    }
+                }
+                else{
+                    ingresarPuntajeJugador(jugador)
+                }
+            }
+            .addOnFailureListener { exception ->
+                Log.w(EXTRA_LOGIN, "Error getting documents", exception)
+                Toast.makeText(this, "Error al obtener datos de jugador", Toast.LENGTH_LONG).show()
+            }
+    }
+    fun ingresarPuntajeJugador(jugador:Player){
+        val db = Firebase.firestore
+        db.collection("ranking")
+            .add(jugador)
+            .addOnSuccessListener { documentReference ->
+                Toast.makeText(this,"Puntaje usuario ingresado exitosamente", Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { exception ->
+                Log.w(EXTRA_LOGIN, "Error adding document", exception)
+                Toast.makeText(this,"Error al ingresar el puntaje", Toast.LENGTH_LONG).show()
+            }
+    }
+    fun actualizarPuntajeJugador(idDocumento:String, jugador:Player){
+        val db = Firebase.firestore
+        db.collection("ranking")
+            .document(idDocumento)
+            //.update(contactoHashMap)
+            .set(jugador) //otra forma de actualizar
+            .addOnSuccessListener {
+                Toast.makeText(this,"Puntaje de usuario actualizado exitosamente", Toast.LENGTH_LONG).show()
+            }
+            .addOnFailureListener { exception ->
+                Log.w(EXTRA_LOGIN, "Error updating document", exception)
+                Toast.makeText(this,"Error al actualizar el puntaje" , Toast.LENGTH_LONG).show()
+            }
+    }
+
+
+}
